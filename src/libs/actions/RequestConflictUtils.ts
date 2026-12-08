@@ -104,6 +104,13 @@ function resolveOpenReportDuplicationConflictAction<TKey extends OnyxKey>(persis
     for (let index = 0; index < persistedRequests.length; index++) {
         const request = persistedRequests.at(index);
         if (request?.command === WRITE_COMMANDS.OPEN_REPORT && request.data?.reportID === parameters.reportID && request.data?.emailList === parameters.emailList) {
+            // A different reportActionID is a different action page. Replacing it drops the page that carries the split container transaction.
+            const queuedReportActionID = request.data.reportActionID;
+            const newReportActionID = parameters.reportActionID;
+            if (queuedReportActionID !== newReportActionID && (queuedReportActionID || newReportActionID)) {
+                continue;
+            }
+
             // If the previous request had guided setup data, we can safely ignore the new request
             if (request.data.guidedSetupData) {
                 return {
