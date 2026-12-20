@@ -117,15 +117,17 @@ const createIsSubmitterAndApproverSelector = (currentUserEmail: string | undefin
 /**
  * Creates a selector returning only the IDs of policies eligible as copy-settings targets, so
  * subscribers don't re-render when anything else on the policy collection changes. Targets are
- * limited to paid group workspaces (Collect/Control) the user administers - copy-settings carries
- * paid features, and Collect targets are upgraded to Control in-flow, so Submit/Personal workspaces
- * are never valid targets.
+ * limited to active (non-archived, non-pending-delete) paid group workspaces (Collect/Control) the
+ * user administers - copy-settings carries paid features, and Collect targets are upgraded to
+ * Control in-flow, so Submit/Personal workspaces are never valid targets. Archived workspaces stay
+ * in the collection but are excluded from the destination picker, so they must not count as targets
+ * here either.
  */
 const createCopySettingsEligibleTargetsSelector =
     (currentUserLogin: string | undefined) =>
     (policies: OnyxCollection<Policy>): string[] =>
         Object.values(policies ?? {})
-            .filter((policy): policy is Policy => !!policy && isPaidGroupPolicy(policy) && isPolicyAdmin(policy, currentUserLogin) && !isPendingDeletePolicy(policy))
+            .filter((policy): policy is Policy => !!policy && isPaidGroupPolicy(policy) && isPolicyAdmin(policy, currentUserLogin) && !isArchivedOrPendingDeletePolicy(policy))
             .map((policy) => policy.id);
 
 /** IDs of the workspaces whose reimburser is the current user, who can't leave them */

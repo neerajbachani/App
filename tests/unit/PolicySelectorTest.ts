@@ -360,6 +360,53 @@ describe('createCopySettingsEligibleTargetsSelector', () => {
         expect(result).toHaveLength(0);
     });
 
+    it('excludes archived policies', () => {
+        const policies = {
+            [`${P}p1`]: makePolicy({
+                archivedDate: '2026-12-01 00:00:00.000',
+                employeeList: {[adminLogin]: {role: CONST.POLICY.ROLE.ADMIN}},
+            }),
+        };
+        const result = createCopySettingsEligibleTargetsSelector(adminLogin)(policies);
+        expect(result).toHaveLength(0);
+    });
+
+    it('excludes archived policies that are pending an update', () => {
+        const policies = {
+            [`${P}p1`]: makePolicy({
+                archivedDate: '2026-12-01 00:00:00.000',
+                pendingAction: CONST.RED_BRICK_ROAD_PENDING_ACTION.UPDATE,
+                employeeList: {[adminLogin]: {role: CONST.POLICY.ROLE.ADMIN}},
+            }),
+        };
+        const result = createCopySettingsEligibleTargetsSelector(adminLogin)(policies);
+        expect(result).toHaveLength(0);
+    });
+
+    it('keeps active policies as targets while excluding archived ones', () => {
+        const policies = {
+            [`${P}p1`]: makePolicy({id: 'p1', employeeList: {[adminLogin]: {role: CONST.POLICY.ROLE.ADMIN}}}),
+            [`${P}p2`]: makePolicy({
+                id: 'p2',
+                archivedDate: '2026-12-01 00:00:00.000',
+                employeeList: {[adminLogin]: {role: CONST.POLICY.ROLE.ADMIN}},
+            }),
+        };
+        const result = createCopySettingsEligibleTargetsSelector(adminLogin)(policies);
+        expect(result).toEqual(['p1']);
+    });
+
+    it('includes a policy again after archive rollback removes archivedDate', () => {
+        const policies = {
+            [`${P}p1`]: makePolicy({
+                pendingAction: CONST.RED_BRICK_ROAD_PENDING_ACTION.UPDATE,
+                employeeList: {[adminLogin]: {role: CONST.POLICY.ROLE.ADMIN}},
+            }),
+        };
+        const result = createCopySettingsEligibleTargetsSelector(adminLogin)(policies);
+        expect(result).toEqual(['p1']);
+    });
+
     it('returns an empty array when policies is undefined', () => {
         const result = createCopySettingsEligibleTargetsSelector(adminLogin)(undefined);
         expect(result).toEqual([]);
