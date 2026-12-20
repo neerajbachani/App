@@ -37,7 +37,12 @@ function WalletStatementModal({statementPageURL}: WalletStatementProps) {
 
     const webViewRef = useRef<WebView>(null);
 
-    const authToken = session?.authToken ?? null;
+    const authToken = session?.authToken;
+
+    // Wait for the session before loading the statement. Loading without the token requests an unauthenticated page that the backend answers with an empty body.
+    if (!authToken) {
+        return null;
+    }
 
     const renderLoading = () => (
         <View style={[StyleSheet.absoluteFill, styles.fullScreenLoading]}>
@@ -69,17 +74,19 @@ function WalletStatementModal({statementPageURL}: WalletStatementProps) {
         );
     };
 
+    // The statement page reads the auth token from the POST body. On Android a Cookie header is replaced by the
+    // WebView's cookie jar when it already has cookies for the host, which loads the page unauthenticated and leaves it blank.
+    // Remount when the period changes so the WebView sends the POST request for the new URL.
     return (
         <WebView
+            key={statementPageURL}
             ref={webViewRef}
             originWhitelist={['https://*']}
             source={{
                 uri: statementPageURL,
-                headers: {
-                    Cookie: `authToken=${authToken}`,
-                },
+                method: 'POST',
+                body: `authToken=${encodeURIComponent(authToken)}`,
             }}
-            incognito // 'incognito' prop required for Android, issue here https://github.com/react-native-webview/react-native-webview/issues/1352
             startInLoadingState
             renderLoading={renderLoading}
             onMessage={onMessage}
