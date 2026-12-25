@@ -1694,6 +1694,54 @@ describe('Session', () => {
             clearSpy.mockRestore();
             writeWithNoDuplicatesSpy.mockRestore();
         });
+
+        test('forced setup without onboarding keeps the 2FA screen mounted while OpenApp reloads', async () => {
+            // Given a user who is required to set up 2FA and has already copied the recovery codes
+            const makeRequestSpy = jest.spyOn(API, 'makeRequestWithSideEffects').mockResolvedValue({
+                authToken: 'newAuthToken',
+                encryptedAuthToken: 'newEncryptedAuthToken',
+            });
+            const setAuthTokenSpy = jest.spyOn(NetworkStore, 'setAuthToken');
+            const multiSetSpy = jest.spyOn(Onyx, 'multiSet').mockResolvedValue(undefined);
+            const clearSpy = jest.spyOn(Onyx, 'clear').mockResolvedValue(undefined);
+            const openAppWriteSpy = jest.spyOn(API, 'writeWithNoDuplicatesOpenAppConflictAction').mockResolvedValue(undefined);
+            await Onyx.merge(ONYXKEYS.ACCOUNT, {codesAreCopied: true, validated: true});
+            await waitForBatchedUpdates();
+
+            // When 2FA validation succeeds and the forced setup clears Onyx
+            SessionUtil.validateTwoFactorAuth('123456', true);
+            await waitForBatchedUpdates();
+
+            // Then ACCOUNT is merged as 2FA enabled while keeping codesAreCopied, without the app loading state
+            expect(multiSetSpy).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    [ONYXKEYS.IS_LOADING_APP]: false,
+                    [ONYXKEYS.HAS_LOADED_APP]: true,
+                }),
+            );
+            const account = await getOnyxValue(ONYXKEYS.ACCOUNT);
+            expect(account).toEqual(
+                expect.objectContaining({
+                    codesAreCopied: true,
+                    requiresTwoFactorAuth: true,
+                    needsTwoFactorAuthSetup: false,
+                    isLoading: false,
+                }),
+            );
+            expect(clearSpy).toHaveBeenCalled();
+            expect(setAuthTokenSpy).toHaveBeenCalledWith('newAuthToken');
+
+            // And OpenApp runs without setting IS_LOADING_APP true, which would hide the 2FA screens
+            const openAppOnyxData = openAppWriteSpy.mock.calls.at(0)?.[1];
+            const optimisticData = openAppOnyxData?.optimisticData ?? [];
+            expect(optimisticData.some((update) => 'key' in update && update.key === ONYXKEYS.IS_LOADING_APP)).toBe(false);
+
+            makeRequestSpy.mockRestore();
+            setAuthTokenSpy.mockRestore();
+            multiSetSpy.mockRestore();
+            clearSpy.mockRestore();
+            openAppWriteSpy.mockRestore();
+        });
     });
 
     describe('clearTwoFactorAuthSecretKey', () => {

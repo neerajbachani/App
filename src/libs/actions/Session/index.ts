@@ -1820,7 +1820,26 @@ function validateTwoFactorAuth(twoFactorAuthCode: string, shouldClearData: boole
         // Clear onyx data if the user has just signed in and is forced to add 2FA
         if (shouldClearData) {
             const keysToPreserveWithPrivatePersonalDetails = [...KEYS_TO_PRESERVE, ONYXKEYS.PRIVATE_PERSONAL_DETAILS];
-            clearOnyxAndSeedFullReconnect(keysToPreserveWithPrivatePersonalDetails).then(() => updateAuthTokenAndOpenApp(response.authToken, response.encryptedAuthToken));
+            clearOnyxAndSeedFullReconnect(keysToPreserveWithPrivatePersonalDetails, {
+                // Keep the 2FA screens mounted while OpenApp reloads. IS_LOADING_APP: true or a missing
+                // HAS_LOADED_APP makes useIsAgentAccount return undefined, so withAgentAccessDenied renders
+                // null and the screen flashes blank until OpenApp lands.
+                [ONYXKEYS.IS_LOADING_APP]: false,
+                [ONYXKEYS.HAS_LOADED_APP]: true,
+            }).then(() => {
+                updateAuthToken(response.authToken, response.encryptedAuthToken);
+                // shouldShowAppLoading=false so OpenApp doesn't set IS_LOADING_APP true again.
+                return openApp(false, undefined, false, true, undefined, false);
+            });
+            // ACCOUNT is preserved by the clear, so merge the enabled-2FA flags instead of replacing it and
+            // losing fields the 2FA screens read, such as codesAreCopied.
+            Onyx.merge(ONYXKEYS.ACCOUNT, {
+                requiresTwoFactorAuth: true,
+                needsTwoFactorAuthSetup: false,
+                twoFactorAuthSecretKey: null,
+                recoveryCodes: null,
+                isLoading: false,
+            });
             return;
         }
 
