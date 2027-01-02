@@ -70,7 +70,7 @@ type WorkspacePageWithSectionsProps = WithPolicyAndFullscreenLoadingProps & {
     headerContent?: ReactNode;
     testID?: string;
 
-    /** Whether the page is loading, example any other API call in progress */
+    /** Whether this page should replace its content with a loader. A bank-account refresh does not count: it runs on every visit, and the page can already render from the policy on the device. */
     isLoading?: boolean;
 
     /** Uses the larger headline font for the title. Defaults to `true`. Screens that swap the title for "Select multiple" in selection mode turn this off while selecting. */
@@ -113,7 +113,7 @@ function WorkspacePageWithSections({
     headerContent,
     testID,
     shouldShowNotFoundPage = false,
-    isLoading: isPageLoading = false,
+    isLoading = false,
     onBackButtonPress,
     shouldUseHeadlineHeader = true,
     addBottomSafeAreaPadding = false,
@@ -124,10 +124,8 @@ function WorkspacePageWithSections({
     const {isOffline} = useNetwork({onReconnect: () => fetchData(policyID, shouldSkipVBBACall)});
 
     const [account] = useOnyx(ONYXKEYS.ACCOUNT);
-    const [reimbursementAccount = CONST.REIMBURSEMENT_ACCOUNT.DEFAULT_DATA] = useOnyx(ONYXKEYS.REIMBURSEMENT_ACCOUNT);
     const {login: currentUserLogin = ''} = useCurrentUserPersonalDetails();
 
-    const isLoading = isPageLoading ? true : !shouldSkipVBBACall && (reimbursementAccount?.isLoading ?? false);
     const isUsingECard = account?.isUsingExpensifyCard ?? false;
     const content = typeof children === 'function' ? children(policyID, isUsingECard) : children;
     const isFocused = useIsFocused();
