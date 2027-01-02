@@ -146,6 +146,10 @@ function WorkspaceInvoiceVBASection({policyID, canWriteMoreFeatures, showReadOnl
     };
 
     const continueAddBankAccountFlow = () => {
+        // The refresh has not returned this workspace's setup yet, so the choice between resuming it and connecting an existing account would be wrong.
+        if (reimbursementAccount?.isLoading) {
+            return;
+        }
         if (hasValidExistingAccounts && !shouldShowContinueModal) {
             Navigation.navigate(ROUTES.BANK_ACCOUNT_CONNECT_EXISTING_BUSINESS_BANK_ACCOUNT.getRoute(policyID, ROUTES.WORKSPACE_INVOICES.getRoute(policyID)));
             return;
@@ -255,7 +259,7 @@ function WorkspaceInvoiceVBASection({policyID, canWriteMoreFeatures, showReadOnl
                 invoiceTransferBankAccountID={invoiceDefaultBankAccountID}
                 activePaymentMethodID={transferBankAccountID}
                 threeDotsMenuItems={canWriteMoreFeatures ? threeDotsMenuItems : undefined}
-                addBankAccountItemStyle={!canWriteMoreFeatures ? styles.buttonOpacityDisabled : undefined}
+                addBankAccountItemStyle={!canWriteMoreFeatures || reimbursementAccount?.isLoading ? styles.buttonOpacityDisabled : undefined}
                 style={[styles.mt5, cardEdgeToEdge]}
                 listItemStyle={cardPaddingHorizontal}
                 filterType={CONST.BANK_ACCOUNT.TYPE.BUSINESS}
